@@ -1,0 +1,296 @@
+<!--
+Web Top Up - Demo (single-file HTML)
+Bahasa: Indonesia
+Cara pakai: simpan file ini sebagai `topup-demo.html` lalu buka di browser.
+Catatan: ini adalah demo front-end. Untuk produksi, sambungkan ke backend untuk autentikasi, penyimpanan pesanan, dan gateway pembayaran.
+
+Fitur yang disertakan:
+- Daftar produk top up (pulsa, paket data, game)
+- Pilih nominal, masukkan nomor/ID, ringkasan pesanan
+- Validasi dasar, simulasi pembayaran (tanpa transaksi nyata)
+- Riwayat pesanan disimpan di localStorage
+- Responsive, menggunakan Google Fonts (Lexend) dan Tailwind Play CDN untuk styling cepat
+
+Minta kustomisasi: warna, logo, metode pembayaran, integrasi API (Midtrans/Dana/OVO), atau ubah jadi React/Next.js.
+-->
+
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TopUp Store — Demo</title>
+  <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <!-- Tailwind Play CDN (untuk demo cepat) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: 'Lexend', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial; }
+    .brand-color { background: linear-gradient(90deg,#111827,#0f172a); }
+    .accent { color: #FACC15; } /* kuning */
+  </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+  <header class="brand-color text-white p-4 shadow-md">
+    <div class="container mx-auto flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 bg-yellow-400 rounded flex items-center justify-center font-bold text-black">2b2b</div>
+        <div>
+          <h1 class="text-xl font-semibold">TopUp Store</h1>
+          <p class="text-sm opacity-80">Mudah. Cepat. Aman. (Demo saja)</p>
+        </div>
+      </div>
+      <nav class="flex gap-4 items-center">
+        <button id="btn-history" class="text-sm px-3 py-2 rounded hover:bg-white/10">Riwayat</button>
+        <button id="btn-contact" class="text-sm px-3 py-2 rounded hover:bg-white/10">Kontak</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container mx-auto p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <!-- Produk -->
+    <section class="col-span-2">
+      <div class="bg-white p-4 rounded shadow-sm">
+        <h2 class="text-lg font-semibold mb-3">Pilih Layanan Top Up</h2>
+        <div id="products" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+
+      <div id="form-area" class="mt-6 bg-white p-4 rounded shadow-sm hidden">
+        <h3 class="font-semibold mb-2">Isi Detail Top Up</h3>
+        <form id="topup-form" class="space-y-3">
+          <div>
+            <label class="block text-sm">Layanan</label>
+            <input id="service" type="text" readonly class="w-full border rounded p-2 bg-gray-50" />
+          </div>
+          <div>
+            <label class="block text-sm">Nominal</label>
+            <select id="nominal" class="w-full border rounded p-2"></select>
+          </div>
+          <div>
+            <label class="block text-sm">Nomor / ID</label>
+            <input id="customer-id" placeholder="Contoh: 08123456789 atau PlayerID123" class="w-full border rounded p-2" />
+          </div>
+          <div>
+            <label class="block text-sm">Metode Pembayaran</label>
+            <select id="payment-method" class="w-full border rounded p-2">
+              <option value="manual">Transfer Bank (Manual)</option>
+              <option value="ewallet">E-Wallet (Simulasi)</option>
+              <option value="cod">Bayar di Tempat (COD)</option>
+            </select>
+          </div>
+          <div class="flex justify-between items-center">
+            <div class="text-sm text-gray-600">Total: <span id="total">Rp0</span></div>
+            <div>
+              <button type="button" id="btn-cancel" class="px-3 py-2 mr-2 border rounded">Batal</button>
+              <button type="submit" class="px-4 py-2 bg-yellow-400 rounded font-semibold">Bayar</button>
+            </div>
+          </div>
+        </form>
+      </div>
+
+    </section>
+
+    <!-- Ringkasan -->
+    <aside>
+      <div class="bg-white p-4 rounded shadow-sm">
+        <h3 class="font-semibold mb-3">Ringkasan Pesanan</h3>
+        <div id="summary-empty" class="text-sm text-gray-500">Belum ada pesanan.</div>
+        <div id="summary" class="space-y-2 hidden">
+          <div class="text-sm">Layanan: <span id="s-service"></span></div>
+          <div class="text-sm">Nominal: <span id="s-nominal"></span></div>
+          <div class="text-sm">ID: <span id="s-id"></span></div>
+          <div class="text-sm">Metode: <span id="s-method"></span></div>
+          <div class="text-lg font-semibold">Total: <span id="s-total"></span></div>
+        </div>
+      </div>
+
+      <div class="bg-white p-4 rounded shadow-sm mt-4">
+        <h3 class="font-semibold mb-2">Info</h3>
+        <p class="text-sm text-gray-600">Demo ini menyimpan pesanan di browser. Untuk integrasi nyata: gunakan API untuk verifikasi pulsa dan gateway pembayaran.</p>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Modal Simulasi Pembayaran -->
+  <div id="modal" class="fixed inset-0 bg-black/40 hidden items-center justify-center">
+    <div class="bg-white rounded p-6 w-full max-w-md">
+      <h4 class="font-semibold mb-2">Pembayaran Berhasil</h4>
+      <p id="modal-msg" class="text-sm text-gray-700 mb-4"></p>
+      <div class="flex justify-end">
+        <button id="modal-close" class="px-3 py-2 bg-gray-100 rounded">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="text-center text-sm text-gray-500 p-6">© TopUp Store — Demo. Tidak menerima transaksi nyata.</footer>
+
+  <script>
+    // Data produk contoh
+    const PRODUCTS = [
+      { id: 'pulsa', name: 'Pulsa Prabayar', description: 'Semua operator', options: [5000,10000,20000,50000,100000] },
+      { id: 'data', name: 'Paket Data', description: 'Kuota Internet', options: [5000,15000,30000,50000,100000] },
+      { id: 'gems', name: 'Top Up Game (Gems)', description: 'Voucher game populer', options: [12000,25000,50000,100000] },
+      { id: 'voucher', name: 'Voucher Pulsa Elektronik', description: 'Pulsa instan', options: [10000,20000,50000] },
+      { id: 'vip', name: 'VIP/Game Pass', description: 'Langganan bulanan', options: [25000,50000,100000] }
+    ];
+
+    // Util
+    const formatRupiah = n => {
+      return 'Rp' + Number(n).toLocaleString('id-ID');
+    }
+
+    // Render produk
+    const productsEl = document.getElementById('products');
+    PRODUCTS.forEach(p => {
+      const card = document.createElement('div');
+      card.className = 'border rounded p-3 bg-white';
+      card.innerHTML = `
+        <h4 class="font-semibold">${p.name}</h4>
+        <p class="text-sm text-gray-600 mb-3">${p.description}</p>
+        <div class="flex gap-2 flex-wrap">
+          ${p.options.slice(0,3).map(v => `<button class="choose px-3 py-1 border rounded text-sm" data-id="${p.id}" data-val="${v}">${formatRupiah(v)}</button>`).join('')}
+        </div>
+        <div class="mt-3 text-right">
+          <button class="px-3 py-1 text-sm border rounded more" data-id="${p.id}">Lihat opsi</button>
+        </div>
+      `;
+      productsEl.appendChild(card);
+    });
+
+    // Event: lihat opsi -> tampilkan modal form dengan semua nominal
+    document.addEventListener('click', e => {
+      if (e.target.matches('.more')) {
+        const id = e.target.dataset.id;
+        const p = PRODUCTS.find(x => x.id === id);
+        openForm(p);
+      }
+      if (e.target.matches('.choose')) {
+        const id = e.target.dataset.id;
+        const val = Number(e.target.dataset.val);
+        const p = PRODUCTS.find(x => x.id === id);
+        openForm(p, val);
+      }
+    });
+
+    // Elements
+    const formArea = document.getElementById('form-area');
+    const serviceInput = document.getElementById('service');
+    const nominalSelect = document.getElementById('nominal');
+    const customerId = document.getElementById('customer-id');
+    const paymentMethod = document.getElementById('payment-method');
+    const totalEl = document.getElementById('total');
+    const summary = document.getElementById('summary');
+    const summaryEmpty = document.getElementById('summary-empty');
+    const sService = document.getElementById('s-service');
+    const sNominal = document.getElementById('s-nominal');
+    const sId = document.getElementById('s-id');
+    const sMethod = document.getElementById('s-method');
+    const sTotal = document.getElementById('s-total');
+    const modal = document.getElementById('modal');
+    const modalMsg = document.getElementById('modal-msg');
+
+    let currentProduct = null;
+    let currentNominal = 0;
+
+    function openForm(product, preset) {
+      currentProduct = product;
+      serviceInput.value = product.name;
+      nominalSelect.innerHTML = product.options.map(o => `<option value="${o}">${formatRupiah(o)}</option>`).join('');
+      if (preset) nominalSelect.value = preset;
+      currentNominal = Number(nominalSelect.value);
+      updateTotal();
+      formArea.classList.remove('hidden');
+      window.scrollTo({ top: formArea.offsetTop - 20, behavior: 'smooth' });
+    }
+
+    nominalSelect.addEventListener('change', () => { currentNominal = Number(nominalSelect.value); updateTotal(); });
+    paymentMethod.addEventListener('change', updateTotal);
+
+    function updateTotal() {
+      let fee = 0;
+      if (paymentMethod.value === 'ewallet') fee = Math.ceil(currentNominal * 0.01); // contoh biaya
+      const total = currentNominal + fee;
+      totalEl.textContent = formatRupiah(total);
+      sService.textContent = currentProduct ? currentProduct.name : '-';
+      sNominal.textContent = formatRupiah(currentNominal);
+      sId.textContent = customerId.value || '-';
+      sMethod.textContent = paymentMethod.options[paymentMethod.selectedIndex].text;
+      sTotal.textContent = formatRupiah(total);
+      summary.classList.toggle('hidden', !currentProduct);
+      summaryEmpty.classList.toggle('hidden', !!currentProduct);
+    }
+
+    // Cancel
+    document.getElementById('btn-cancel').addEventListener('click', () => {
+      formArea.classList.add('hidden');
+    });
+
+    // Form submit -> simulasikan pembayaran dan simpan pesanan ke localStorage
+    document.getElementById('topup-form').addEventListener('submit', e => {
+      e.preventDefault();
+      if (!currentProduct) return alert('Pilih layanan dulu.');
+      if (!customerId.value.trim()) return alert('Masukkan nomor atau ID.');
+
+      const fee = paymentMethod.value === 'ewallet' ? Math.ceil(currentNominal * 0.01) : 0;
+      const total = currentNominal + fee;
+      const order = {
+        id: 'ORD' + Date.now(),
+        service: currentProduct.name,
+        nominal: currentNominal,
+        customer: customerId.value.trim(),
+        method: paymentMethod.value,
+        total,
+        createdAt: new Date().toISOString(),
+        status: 'Sukses (Simulasi)'
+      };
+
+      saveOrder(order);
+      showModal(order);
+      formArea.classList.add('hidden');
+      resetForm();
+    });
+
+    function showModal(order) {
+      modalMsg.textContent = `Pesanan ${order.id} untuk ${order.service} (${order.customer}) berhasil. Total ${formatRupiah(order.total)}. Status: ${order.status}`;
+      modal.classList.remove('hidden');
+    }
+    document.getElementById('modal-close').addEventListener('click', () => modal.classList.add('hidden'));
+
+    function saveOrder(order) {
+      const list = JSON.parse(localStorage.getItem('topup_orders') || '[]');
+      list.unshift(order);
+      localStorage.setItem('topup_orders', JSON.stringify(list));
+    }
+
+    function resetForm() {
+      serviceInput.value = '';
+      nominalSelect.innerHTML = '';
+      customerId.value = '';
+      paymentMethod.value = 'manual';
+      totalEl.textContent = 'Rp0';
+      currentProduct = null;
+      currentNominal = 0;
+      updateSummaryEmpty();
+    }
+
+    function updateSummaryEmpty(){
+      const list = JSON.parse(localStorage.getItem('topup_orders') || '[]');
+      // nothing to show in sidebar summary besides current order
+    }
+
+    // Riwayat
+    document.getElementById('btn-history').addEventListener('click', () => {
+      const list = JSON.parse(localStorage.getItem('topup_orders') || '[]');
+      if (!list.length) return alert('Belum ada riwayat pesanan.');
+      const txt = list.slice(0,10).map(o => `${o.id} — ${o.service} — ${o.customer} — ${formatRupiah(o.total)} — ${new Date(o.createdAt).toLocaleString()}`).join('\n');
+      alert('Riwayat pesanan (terbaru 10):\n\n' + txt);
+    });
+
+    document.getElementById('btn-contact').addEventListener('click', () => {
+      alert('Kontak demo: support@topupstore.demo (tidak nyata)');
+    });
+
+    // Inisialisasi
+    updateTotal();
+  </script>
+</body>
+</html>
